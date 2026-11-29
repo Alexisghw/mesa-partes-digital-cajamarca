@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mesa de Partes Digital — Municipalidad de Los Baños del Inca</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!-- PANTALLA DE INICIO DE SESIÓN -->
+  <section id="vista-login" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-header">
+        <span class="badge-normativa">Ley N.° 31170 · D.L. N.° 1412</span>
+        <h1>Mesa de Partes Digital</h1>
+        <p>Municipalidad Distrital de Los Baños del Inca — Cajamarca</p>
+      </div>
+      <form id="form-login" class="form-stack" autocomplete="off">
+        <div class="field">
+          <label for="login-user">Usuario</label>
+          <input id="login-user" type="text" required minlength="3" maxlength="40" placeholder="admin o operador">
+        </div>
+        <div class="field">
+          <label for="login-pass">Contraseña</label>
+          <input id="login-pass" type="password" required minlength="4" maxlength="64" placeholder="Ingrese su contraseña">
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Ingresar al sistema</button>
+        <p id="login-error" class="msg-error oculto" role="alert"></p>
+      </form>
+      <div class="login-ayuda">
+        <strong>Cuentas de demostración:</strong>
+        <span><code>admin</code> / <code>admin123</code> (ADMIN — puede eliminar)</span>
+        <span><code>operador</code> / <code>operador123</code> (OPERADOR — solo consulta/edita)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- APLICACIÓN PRINCIPAL -->
+  <div id="vista-app" class="app-shell oculto">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <h1>Mesa de Partes Digital</h1>
+        <span>Municipalidad Distrital de Los Baños del Inca (Cajamarca)</span>
+      </div>
+      <div class="topbar-user">
+        <span id="user-nombre" class="user-name"></span>
+        <span id="user-rol" class="badge-rol"></span>
+        <button id="btn-logout" type="button" class="btn btn-outline btn-sm">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Navegación principal">
+      <button type="button" class="tab-btn active" data-tab="expedientes">Expedientes (CRUD)</button>
+      <button type="button" class="tab-btn" data-tab="auditoria">Auditoría en vivo</button>
+      <button type="button" class="tab-btn" data-tab="reportes">Reporte Recursivo y Algoritmos</button>
+    </nav>
+
+    <main class="container">
+      <div id="alerta-global" class="alerta oculto" role="status"></div>
+
+      <!-- PESTAÑA 1: EXPEDIENTES -->
+      <section id="tab-expedientes" class="tab-panel active">
+        <div class="card">
+          <h2>Registrar nuevo expediente</h2>
+          <form id="form-expediente" class="grid-form" autocomplete="off">
+            <div class="field">
+              <label for="exp-dni">DNI (8 dígitos) o RUC (11 dígitos)</label>
+              <input id="exp-dni" type="text" required minlength="8" maxlength="11" pattern="[0-9]{8}|(10|20)[0-9]{9}" placeholder="Ej. 71458923 o 20453891201">
+            </div>
+            <div class="field">
+              <label for="exp-ciudadano">Apellidos y Nombres / Razón Social</label>
+              <input id="exp-ciudadano" type="text" required minlength="5" maxlength="120" placeholder="Ej. Quispe Mamani, Juan Carlos">
+            </div>
+            <div class="field field-wide">
+              <label for="exp-asunto">Asunto del trámite</label>
+              <input id="exp-asunto" type="text" required minlength="8" maxlength="250" placeholder="Detalle el motivo del trámite municipal">
+            </div>
+            <div class="field">
+              <label for="exp-area">Área municipal de destino</label>
+              <select id="exp-area" required></select>
+            </div>
+            <div class="field">
+              <label for="exp-folios">Número de folios (1–500)</label>
+              <input id="exp-folios" type="number" required min="1" max="500" value="1">
+            </div>
+            <div class="field field-submit">
+              <button type="submit" class="btn btn-primary">Registrar expediente</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="toolbar">
+            <div class="search-group">
+              <input id="buscar-codigo" type="text" maxlength="13" placeholder="Código (EXP-2026-0001)">
+              <button id="btn-buscar-codigo" type="button" class="btn btn-secondary">Búsqueda Binaria</button>
+            </div>
+            <div class="search-group">
+              <input id="buscar-dni" type="text" maxlength="11" placeholder="DNI o RUC">
+              <button id="btn-buscar-dni" type="button" class="btn btn-secondary">Búsqueda Secuencial</button>
+            </div>
+            <div class="actions-group">
+              <button id="btn-orden-codigo" type="button" class="btn btn-outline">Ordenar por Código</button>
+              <button id="btn-orden-ciudadano" type="button" class="btn btn-outline">Ordenar A–Z</button>
+              <button id="btn-mostrar-todos" type="button" class="btn btn-outline">Ver todos</button>
+              <button id="btn-export-csv" type="button" class="btn btn-success">Exportar CSV</button>
+              <button id="btn-export-json" type="button" class="btn btn-success">Exportar JSON</button>
+            </div>
+          </div>
+
+          <p id="resumen-tabla" class="muted"></p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>DNI/RUC</th>
+                  <th>Ciudadano / Administrado</th>
+                  <th>Asunto</th>
+                  <th>Área de destino</th>
+                  <th>Folios</th>
+                  <th>Fecha/Hora</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-expedientes-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 2: AUDITORÍA -->
+      <section id="tab-auditoria" class="tab-panel oculto">
+        <div class="card">
+          <div class="toolbar">
+            <h2>Registro de Auditoría (SQLite)</h2>
+            <div class="actions-group">
+              <select id="filtro-auditoria">
+                <option value="">Todas las acciones</option>
+                <option value="INSERTAR">INSERTAR</option>
+                <option value="MODIFICAR">MODIFICAR</option>
+                <option value="ELIMINAR">ELIMINAR</option>
+                <option value="BUSCAR">BUSCAR</option>
+                <option value="LOGIN">LOGIN</option>
+                <option value="LOGOUT">LOGOUT</option>
+                <option value="SISTEMA">SISTEMA</option>
+                <option value="ERROR">ERROR</option>
+              </select>
+              <button id="btn-refrescar-auditoria" type="button" class="btn btn-secondary">Actualizar</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Fecha y hora</th>
+                  <th>Usuario</th>
+                  <th>Acción</th>
+                  <th>Detalle</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-auditoria-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PESTAÑA 3: REPORTES Y ALGORITMOS -->
+      <section id="tab-reportes" class="tab-panel oculto">
+        <div class="card">
+          <div class="toolbar">
+            <h2>Reporte Recursivo (Divide y Vencerás)</h2>
+            <button id="btn-refrescar-reportes" type="button" class="btn btn-secondary">Recalcular</button>
+          </div>
+          <div id="kpi-grid" class="kpi-grid"></div>
+        </div>
+
+        <div class="card">
+          <h2>Búsqueda Binaria: Iterativa vs. Recursiva</h2>
+          <p id="resumen-binaria" class="muted"></p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código consultado</th>
+                  <th>Pos. Iterativa</th>
+                  <th>Pos. Recursiva</th>
+                  <th>Rev. Iterativa</th>
+                  <th>Rev. Recursiva</th>
+                  <th>Equivalente</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-binaria-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Ordenamiento: Burbuja Mejorado vs. Selección</h2>
+          <p class="muted">Conteo real de comparaciones e intercambios sobre los 8 arreglos paralelos (n = 6, 100 y 500).</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>n</th>
+                  <th>Caso</th>
+                  <th>Burbuja Comp.</th>
+                  <th>Burbuja Interc.</th>
+                  <th>Selección Comp.</th>
+                  <th>Selección Interc.</th>
+                  <th>Teórico n(n-1)/2</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-algoritmos-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

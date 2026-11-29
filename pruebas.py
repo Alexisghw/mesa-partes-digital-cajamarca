@@ -1,34 +1,34 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-MÓDULO 5: SIMULACIÓN DE PRUEBAS AUTOMÁTICAS CON DATOS DE CAMPO (CAJAMARCA)
+SIMULACIÓN DE PRUEBAS AUTOMÁTICAS CON DATOS DE CAMPO (CAJAMARCA)
+Adaptado a la arquitectura en 3 capas (datos/, negocio/, presentacion/).
+Corre sobre una base SQLite aparte (ARCHIVO_PRUEBAS) sin tocar la base real.
 """
 
 import os
 import sqlite3
 from contextlib import closing
 
-from datos import ARCHIVO_DATOS, ARCHIVO_PRUEBAS, ARREGLOS, codigos, ciudadanos, areas, fechas
-from validacion import normalizar_texto
-from persistencia import cargar_padron, usar_base, conectar
-from algoritmos import (insertar_expediente, ordenar_expedientes_por_ciudadano,
-                        buscar_por_codigo_binaria, mostrar_tabla_expedientes,
-                        actualizar_estado_expediente)
+from datos.modelos import ARCHIVO_DATOS, ARCHIVO_PRUEBAS, ARREGLOS, areas, ciudadanos, codigos, fechas
+from datos.persistencia import cargar_padron, conectar, usar_base
+from negocio.algoritmos import (
+    actualizar_estado_expediente,
+    buscar_por_codigo_binaria,
+    insertar_expediente,
+    mostrar_tabla_expedientes,
+    ordenar_expedientes_por_ciudadano,
+)
+from negocio.validacion import normalizar_texto
 
 
 def ejecutar_simulacion_cajamarca() -> None:
-    """
-    Carga los datos recogidos en la práctica de campo en la Municipalidad Distrital
-    de Los Baños del Inca (Cajamarca) y ejecuta las pruebas de validación, ordenamiento,
-    búsqueda, persistencia, estados y seguridad.
-    Las pruebas corren en una base SQLite aparte (ARCHIVO_PRUEBAS): la base real nunca se
-    abre. Al terminar se restauran los arreglos del padrón real.
-    """
+    """Ejecuta la simulación en una base de pruebas aislada y restaura el padrón real al terminar."""
     respaldo_arreglos = [lista.copy() for lista in ARREGLOS]
     for lista in ARREGLOS:
         lista.clear()
     if os.path.exists(ARCHIVO_PRUEBAS):
-        os.remove(ARCHIVO_PRUEBAS)          # cada simulación empieza con una base de prueba vacía
+        os.remove(ARCHIVO_PRUEBAS)
     base_real = usar_base(ARCHIVO_PRUEBAS)
     try:
         _ejecutar_fases_de_prueba()
@@ -37,15 +37,17 @@ def ejecutar_simulacion_cajamarca() -> None:
         for lista, copia in zip(ARREGLOS, respaldo_arreglos):
             lista.clear()
             lista.extend(copia)
-        print(f"\n[FIN DE PRUEBAS] Resultado guardado en '{ARCHIVO_PRUEBAS}'. "
-              f"La base real '{ARCHIVO_DATOS}' quedó sin cambios.")
+        print(
+            f"\n[FIN DE PRUEBAS] Resultado guardado en '{ARCHIVO_PRUEBAS}'. "
+            f"La base real '{ARCHIVO_DATOS}' quedó sin cambios."
+        )
 
 
 def _ejecutar_fases_de_prueba() -> None:
     """Fases 1 a 7: registro, validación, ordenamiento, búsqueda, persistencia, estados y seguridad."""
     print("=" * 116)
     print("   SISTEMA DE MESA DE PARTES DIGITAL - MUNICIPALIDAD DISTRITAL DE LOS BAÑOS DEL INCA (CAJAMARCA)")
-    print("   Contribuye al cumplimiento de la Ley N.° 31170 y Decreto Legislativo N.° 1412 - Prototipo v1.0")
+    print("   Contribuye al cumplimiento de la Ley N.° 31170 y Decreto Legislativo N.° 1412 - Prototipo v1.2")
     print("=" * 116)
 
     datos_campo = [
@@ -59,7 +61,7 @@ def _ejecutar_fases_de_prueba() -> None:
 
     print("\n[FASE 1] REGISTRO DE EXPEDIENTES RECOGIDOS EN PRÁCTICA DE CAMPO (CAJAMARCA):")
     for dni, nom, asu, area_idx, fol, fec in datos_campo:
-        exito, msg = insertar_expediente(dni, nom, asu, area_idx, fol, fec)
+        exito, msg = insertar_expediente(dni, nom, asu, area_idx, fol, fec, usuario="simulacion")
         print(f"  -> Registro {'[EXITOSO]' if exito else '[FALLIDO]'}: Código asignado = {msg} | Administrado: {normalizar_texto(nom)}")
 
     print("\n[FASE 2] PRUEBAS DE VALIDACIÓN DE REGLAS DE NEGOCIO (DETECCIÓN DE ERRORES):")
@@ -71,7 +73,7 @@ def _ejecutar_fases_de_prueba() -> None:
         ("74892011", "Mendoza Quispe, Rosa", "Solicitud de alineamiento vial en Av. Atahualpa", 0, 0),
     ]
     for dni_e, nom_e, asu_e, area_e, fol_e in casos_error:
-        exito, msg = insertar_expediente(dni_e, nom_e, asu_e, area_e, fol_e)
+        exito, msg = insertar_expediente(dni_e, nom_e, asu_e, area_e, fol_e, usuario="simulacion")
         print(f"  -> Prueba con entrada inválida (DNI='{dni_e}', Nom='{nom_e}', Folios={fol_e}): {msg}")
 
     print("\n[FASE 3] ORDENAMIENTO ALFABÉTICO POR CIUDADANO Y LISTADO GENERAL:")
@@ -80,7 +82,7 @@ def _ejecutar_fases_de_prueba() -> None:
 
     print("\n[FASE 4] BÚSQUEDA BINARIA O(log2 n) POR CÓDIGO DE EXPEDIENTE:")
     for cod_consulta in ["EXP-2026-0004", "EXP-2026-0099"]:
-        pos = buscar_por_codigo_binaria(cod_consulta)
+        pos = buscar_por_codigo_binaria(cod_consulta, usuario="simulacion")
         if pos != -1:
             print(f"  [ENCONTRADO] {codigos[pos]} | Ciudadano: {ciudadanos[pos]} | Área: {areas[pos]} | Fecha: {fechas[pos]}")
         else:
@@ -91,28 +93,34 @@ def _ejecutar_fases_de_prueba() -> None:
     print(f"  -> Base de datos leída correctamente. Registros recuperados del disco: {total_reconstruidos}")
 
     print("\n[FASE 6] SEGUIMIENTO: ACTUALIZACIÓN DE ESTADO DE EXPEDIENTES:")
-    cambios = [("EXP-2026-0002", "EN EVALUACIÓN"), ("EXP-2026-0002", "atendido"),
-               ("EXP-2026-0002", "OBSERVADO"), ("EXP-2026-0003", "ARCHIVADO"),
-               ("EXP-2026-0099", "ATENDIDO")]
+    cambios = [
+        ("EXP-2026-0002", "EN EVALUACIÓN"),
+        ("EXP-2026-0002", "atendido"),
+        ("EXP-2026-0002", "OBSERVADO"),
+        ("EXP-2026-0003", "ARCHIVADO"),
+        ("EXP-2026-0099", "ATENDIDO"),
+    ]
     for cod, estado in cambios:
-        exito, msg = actualizar_estado_expediente(cod, estado)
+        exito, msg = actualizar_estado_expediente(cod, estado, usuario="simulacion")
         print(f"  -> {cod} a '{estado}': {'[ACEPTADO] ' if exito else '[RECHAZADO] '}{msg}")
 
     print("\n[FASE 7] SEGURIDAD: INTENTOS DE INYECCIÓN SQL (CONSULTAS PARAMETRIZADAS):")
     with closing(conectar()) as con:
         antes = con.execute("SELECT COUNT(*) FROM expedientes").fetchone()[0]
     ataque = "Robert'); DROP TABLE expedientes; --"
-    exito, msg = insertar_expediente("74892011", ataque, "Prueba de inyeccion SQL en el nombre", 5, 1)
+    exito, msg = insertar_expediente("74892011", ataque, "Prueba de inyeccion SQL en el nombre", 5, 1, usuario="simulacion")
     print(f"  -> Nombre malicioso: {'[GUARDADO COMO TEXTO] ' + msg if exito else '[RECHAZADO] ' + msg}")
     for cod in ["' OR '1'='1", "EXP-2026-0001' OR 1=1 --"]:
         print(f"  -> Búsqueda con código malicioso {cod!r}: posición {buscar_por_codigo_binaria(cod)} (no existe)")
-        exito, msg = actualizar_estado_expediente(cod, "ATENDIDO")
+        exito, msg = actualizar_estado_expediente(cod, "ATENDIDO", usuario="simulacion")
         print(f"  -> Cambio de estado con ese código: {'[ACEPTADO] ' if exito else '[RECHAZADO] '}{msg}")
     with closing(conectar()) as con:
         despues = con.execute("SELECT COUNT(*) FROM expedientes").fetchone()[0]
         atendidos = con.execute("SELECT COUNT(*) FROM expedientes WHERE estado = 'ATENDIDO'").fetchone()[0]
-    print(f"  -> La tabla sigue existiendo: {antes} expedientes antes y {despues} después; "
-          f"ATENDIDOS: {atendidos} (solo el cambio legítimo de la fase 6).")
+    print(
+        f"  -> La tabla sigue existiendo: {antes} expedientes antes y {despues} después; "
+        f"ATENDIDOS: {atendidos} (solo el cambio legítimo de la fase 6)."
+    )
     try:
         with closing(conectar()) as con, con:
             con.execute("UPDATE expedientes SET folios = 999 WHERE codigo = 'EXP-2026-0001'")
