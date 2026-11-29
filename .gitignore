@@ -1,12 +1,18 @@
 # Archivos que genera Python al ejecutar
 __pycache__/
 *.pyc
+*.pyo
 
-# Bases SQLite: se crean solas al ejecutar (la real se migra desde expedientes_cajamarca.csv)
+# Bases SQLite: se crean automáticamente al iniciar
 *.db
-# Resultado de la simulación (python main.py --auto) y exportación para Excel (opción 10)
+*.db-journal
+
+# Archivos de exportación y bitácora generados en ejecución
 expedientes_prueba.csv
 expedientes_exportados.csv
+expedientes_exportados.json
+auditoria_mesa_partes.log
 
-# Configuración local del editor
+# Configuración local del editor o sistema operativo
 .vscode/
+.DS_Store
